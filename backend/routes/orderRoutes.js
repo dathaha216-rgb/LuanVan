@@ -1,7 +1,7 @@
 import express from 'express'
 import {
   taoDonHang, layDonHangCuaToi, layChiTietDonHang,
-  layTatCaDonHang, capNhatTrangThaiDH,
+  layTatCaDonHang, capNhatTrangThaiDH, huyDonHang,
 } from '../controllers/orderController.js'
 import { protect, authorize } from '../middleware/authMiddleware.js'
 
@@ -12,6 +12,8 @@ router.route('/')
   .get(protect, authorize('quan_ly', 'admin'), layTatCaDonHang)
 
 router.get('/cua-toi', protect, layDonHangCuaToi)
+
+router.put('/:id/huy', protect, huyDonHang)
 
 router.route('/:id')
   .get(protect, layChiTietDonHang)

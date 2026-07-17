@@ -51,12 +51,17 @@ export const themSP = asyncHandler(async (req, res) => {
   })
 
   // === TỰ ĐỘNG LẤY DINH DƯỠNG TỪ USDA ===
+  let coDuLieuDinhDuong = false
   try {
     const duLieuDD = await layDuLieuDinhDuongUSDA(sanPham.ten_SP)
 
     if (duLieuDD) {
       sanPham.dinh_duong = duLieuDD
       await sanPham.save()
+      // sanPham.dinh_duong.calo là CHUỖI có sẵn đơn vị (vd "60.1 kcal"), không
+      // phải số thuần - so sánh trực tiếp "60.1 kcal" > 0 luôn ra false (NaN).
+      // Phải parseFloat lấy phần số trước rồi mới so sánh.
+      coDuLieuDinhDuong = parseFloat(duLieuDD.calo) > 0
       console.log(`Đã lấy dinh dưỡng USDA cho: ${sanPham.ten_SP}`)
     }
   } catch (error) {
@@ -66,7 +71,7 @@ export const themSP = asyncHandler(async (req, res) => {
 
   res.status(201).json({ 
     success: true, 
-    message: `Thêm sản phẩm thành công${sanPham.dinh_duong?.calo > 0 ? ' (có dữ liệu dinh dưỡng)' : ''}`,
+    message: `Thêm sản phẩm thành công${coDuLieuDinhDuong ? ' (có dữ liệu dinh dưỡng)' : ''}`,
     data: sanPham 
   })
 })

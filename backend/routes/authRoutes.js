@@ -5,6 +5,7 @@ import {
   quenMatKhau, datLaiMatKhau,
 } from '../controllers/authController.js'
 import { protect } from '../middleware/authMiddleware.js'
+import { upload } from '../config/cloudinary.js'
 
 const router = express.Router()
 
@@ -16,6 +17,6 @@ router.put('/dat-lai-mat-khau/:token', datLaiMatKhau)
 
 router.route('/thong-tin-ca-nhan')
   .get(protect, layThongTinCaNhan)
-  .put(protect, capNhatThongTin)
+  .put(protect, upload.single('anh_dai_dien'), capNhatThongTin)
 
 export default router
