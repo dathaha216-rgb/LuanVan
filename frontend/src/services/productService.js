@@ -1,9 +1,19 @@
-import api from './axiosConfig'
+import API from './api'
 
 export const productService = {
-  layDanhSach:  (params) => api.get('/products', { params }),
-  layChiTiet:   (id)     => api.get(`/products/${id}`),
-  them:  (data) => api.post('/products', data, { headers: { 'Content-Type': 'multipart/form-data' } }),
-  capNhat: (id, data) => api.put(`/products/${id}`, data),
-  xoa:     (id)       => api.delete(`/products/${id}`),
+
+  layDanhSach: (params) => API.get('/san-pham', { params }),
+  layChiTiet:  (slug)   => API.get(`/san-pham/${slug}`),
+  noiBat:      ()       => API.get('/san-pham/noi-bat'),
+
+
+  layTatCaAdmin: (params) => API.get('/san-pham/admin/tat-ca', { params }),
+
+  them:    (data) => API.post('/san-pham', data, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  }),
+  capNhat: (id, data) => API.put(`/san-pham/${id}`, data, {
+    headers: { 'Content-Type': 'multipart/form-data' }
+  }),
+  xoa:     (id) => API.delete(`/san-pham/${id}`),
 }

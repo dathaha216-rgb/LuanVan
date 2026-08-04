@@ -8,6 +8,8 @@ const sendEmail = async ({ to, subject, html }) => {
       user: process.env.SMTP_EMAIL,
       pass: process.env.SMTP_PASSWORD,
     },
+ 
+    tls: process.env.NODE_ENV === 'production' ? undefined : { rejectUnauthorized: false },
   })
 
   await transporter.sendMail({

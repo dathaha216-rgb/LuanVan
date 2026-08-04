@@ -5,21 +5,23 @@ const API = axios.create({
   withCredentials: true,
 })
 
-// Tự động gắn token vào mỗi request
+
 API.interceptors.request.use((config) => {
-  const userInfo = localStorage.getItem('userInfo')
-  if (userInfo) {
-    const { token } = JSON.parse(userInfo)
-    if (token) config.headers.Authorization = `Bearer ${token}`
-  }
+  const token = localStorage.getItem('token')
+  if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
 
-// Xử lý lỗi 401 toàn cục
+
 API.interceptors.response.use(
   (res) => res,
   (error) => {
-    if (error.response?.status === 401) {
+    const url = error.config?.url || ''
+    const laRequestDangNhap = url.includes('/auth/dang-nhap') || url.includes('/auth/dang-ky')
+      || url.includes('/auth/quen-mat-khau') || url.includes('/auth/dat-lai-mat-khau')
+
+    if (error.response?.status === 401 && !laRequestDangNhap) {
+      localStorage.removeItem('token')
       localStorage.removeItem('userInfo')
       window.location.href = '/dang-nhap'
     }
@@ -59,5 +61,23 @@ export const capNhatTrangThaiDHAPI = (id, data) => API.put(`/don-hang/${id}`, da
 // ── AI Tư vấn ──
 export const tuVanAIAPI      = (data) => API.post('/ai/tu-van', data)
 export const layLichSuAIAPI  = ()     => API.get('/ai/lich-su')
+
+// ── Nhà cung cấp (Admin) ──
+export const layNCCAPI     = (params) => API.get('/nha-cung-cap', { params })
+export const themNCCAPI    = (data)   => API.post('/nha-cung-cap', data)
+export const capNhatNCCAPI = (id, d)  => API.put(`/nha-cung-cap/${id}`, d)
+export const xoaNCCAPI     = (id)     => API.delete(`/nha-cung-cap/${id}`)
+
+// ── Phiếu nhập kho (Admin) ──
+export const layPhieuNhapAPI       = (params) => API.get('/phieu-nhap', { params })
+export const layChiTietPhieuNhapAPI = (id)    => API.get(`/phieu-nhap/${id}`)
+export const taoPhieuNhapAPI        = (data)  => API.post('/phieu-nhap', data)
+export const layTonKhoAPI           = (params) => API.get('/phieu-nhap/ton-kho', { params })
+
+// ── Thống kê (Admin) ──
+export const thongKeTongQuanAPI    = ()       => API.get('/thong-ke/tong-quan')
+export const thongKeDoanhThuAPI    = (params) => API.get('/thong-ke/doanh-thu', { params })
+export const topSPBanChayAPI       = (params) => API.get('/thong-ke/san-pham-ban-chay', { params })
+export const thongKeDHTrangThaiAPI = ()       => API.get('/thong-ke/don-hang-trang-thai')
 
 export default API

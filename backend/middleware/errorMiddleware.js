@@ -28,6 +28,12 @@ const errorHandler = (err, req, res, next) => {
     message = Object.values(err.errors).map(e => e.message).join(', ')
   }
 
+  // Multer: lỗi upload file (sai định dạng, quá dung lượng...)
+  if (err.name === 'MulterError') {
+    statusCode = 400
+    if (err.code === 'LIMIT_FILE_SIZE') message = 'Ảnh vượt quá dung lượng cho phép (tối đa 5MB)'
+  }
+
   res.status(statusCode).json({
     success: false,
     message,

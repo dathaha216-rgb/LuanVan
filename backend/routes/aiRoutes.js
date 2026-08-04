@@ -2,10 +2,12 @@ import express from 'express'
 import {
   tuVanSucKhoe,
   layLichSuTuVan,
-  xoaLichSuTuVan,
+  layChiTietPhien,
+  xoaCuocTroChuyen,
   xoaTatCaLichSu,
   layTatCaLichSuTuVan,
-  xoaLichSuTuVanAdmin,
+  layChiTietPhienAdmin,
+  xoaCuocTroChuyenAdmin,
 } from '../controllers/aiController.js'
 import { protect, authorize } from '../middleware/authMiddleware.js'
 
@@ -13,13 +15,18 @@ const router = express.Router()
 
 router.use(protect)
 
-router.post('/tu-van',        tuVanSucKhoe)
-router.get('/lich-su',        layLichSuTuVan)
-router.delete('/lich-su',     xoaTatCaLichSu)   // xóa tất cả
-router.delete('/lich-su/:id', xoaLichSuTuVan)   // xóa 1
+router.post('/tu-van',                    tuVanSucKhoe)
+router.get('/lich-su',                    layLichSuTuVan)        
+router.delete('/lich-su',                 xoaTatCaLichSu)       
+router.get('/lich-su/phien/:ma_phien',    layChiTietPhien)     
+router.delete('/lich-su/phien/:ma_phien', xoaCuocTroChuyen)  
 
-// ── Quản lý AI tư vấn (Admin) ──
-router.get('/quan-tri/lich-su',     authorize('quan_ly', 'admin'), layTatCaLichSuTuVan)
-router.delete('/quan-tri/lich-su/:id', authorize('quan_ly', 'admin'), xoaLichSuTuVanAdmin)
+
+router.get('/quan-tri/lich-su',
+  authorize('quan_ly', 'admin'), layTatCaLichSuTuVan)           
+router.get('/quan-tri/lich-su/phien/:ma_phien',
+  authorize('quan_ly', 'admin'), layChiTietPhienAdmin)         
+router.delete('/quan-tri/lich-su/phien/:ma_phien',
+  authorize('quan_ly', 'admin'), xoaCuocTroChuyenAdmin)         
 
 export default router

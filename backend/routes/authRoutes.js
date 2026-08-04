@@ -5,7 +5,7 @@ import {
   quenMatKhau, datLaiMatKhau,
 } from '../controllers/authController.js'
 import { protect } from '../middleware/authMiddleware.js'
-import { upload } from '../config/cloudinary.js'
+import { upload } from '../config/upload.js'
 
 const router = express.Router()
 

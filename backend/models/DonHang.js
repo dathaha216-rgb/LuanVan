@@ -26,7 +26,7 @@ const donHangSchema = new mongoose.Schema(
     tong_thanh_toan:   { type: Number, required: true },
     trang_thai_DH: {
       type: String,
-      enum: ['cho_xac_nhan', 'dang_chuan_bi', 'dang_giao', 'da_giao', 'da_huy'],
+      enum: ['cho_xac_nhan', 'dang_chuan_bi', 'dang_giao', 'da_giao', 'giao_that_bai', 'da_huy'],
       default: 'cho_xac_nhan',
     },
     phuong_thuc_thanh_toan: {

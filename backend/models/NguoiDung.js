@@ -7,7 +7,7 @@ const diaChiSchema = new mongoose.Schema({
   so_dien_thoai: { type: String, required: true },
   dia_chi:     { type: String, required: true },
   phuong_xa:   { type: String, required: true },
-  quan_huyen:  { type: String, required: true },
+  quan_huyen:  { type: String},
   tinh_thanh:  { type: String, required: true },
   la_mac_dinh: { type: Boolean, default: false },
 })
@@ -18,7 +18,8 @@ const nguoiDungSchema = new mongoose.Schema(
     email:       { type: String, required: [true, 'Vui lòng nhập email'], unique: true, lowercase: true, match: [/^\S+@\S+\.\S+$/, 'Email không hợp lệ'] },
     mat_khau:    { type: String, required: [true, 'Vui lòng nhập mật khẩu'], minlength: [6, 'Mật khẩu tối thiểu 6 ký tự'], select: false },
     so_dien_thoai: { type: String, default: '' },
-    anh_dai_dien: { type: String, default: 'https://res.cloudinary.com/demo/image/upload/v1/default-avatar.png' },
+    ngay_sinh:   { type: Date, default: null },
+    anh_dai_dien: { type: String, default: '' }, // rỗng -> frontend tự render avatar chữ cái đầu (xem ui-avatars.com fallback đang dùng ở ThongTinTab.js). URL Cloudinary demo cũ không tồn tại thật, luôn 404 -> hiện icon ảnh vỡ.
     vai_tro:     { type: String, enum: ['khach_hang', 'quan_ly', 'admin'], default: 'khach_hang' },
     trang_thai:  { type: Boolean, default: true },
     dia_chi:     [diaChiSchema],

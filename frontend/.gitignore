@@ -1,0 +1,61 @@
+## ===== Node modules (backend + frontend) =====
+node_modules/
+**/node_modules/
+
+## ===== Biến môi trường (chứa key/secret, KHÔNG push lên git) =====
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+**/.env
+**/.env.local
+!.env.example
+!**/.env.example
+
+## ===== Build output =====
+frontend/build/
+frontend/dist/
+backend/dist/
+
+## ===== File upload / ảnh do người dùng tải lên (backend) =====
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+## ===== Log =====
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+logs/
+
+## ===== Cache =====
+.cache/
+.eslintcache
+.npm/
+.parcel-cache/
+
+## ===== Test coverage =====
+coverage/
+
+## ===== IDE / Editor =====
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+## ===== OS =====
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+## ===== Misc =====
+*.tgz
+*.tsbuildinfo
+.vercel
+.netlify

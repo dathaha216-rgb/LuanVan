@@ -4,7 +4,7 @@ import SanPham from '../models/SanPham.js'
 import NguoiDung from '../models/NguoiDung.js'
 import PhieuNhap from '../models/PhieuNhap.js'
 
-// @desc  Thống kê tổng quan dashboard
+
 // @route GET /api/thong-ke/tong-quan
 export const thongKeTongQuan = asyncHandler(async (req, res) => {
   const homNay = new Date()
@@ -57,7 +57,7 @@ export const thongKeTongQuan = asyncHandler(async (req, res) => {
   })
 })
 
-// @desc  Doanh thu theo ngày trong 30 ngày gần nhất
+
 // @route GET /api/thong-ke/doanh-thu
 export const thongKeDoanhThu = asyncHandler(async (req, res) => {
   const { theo } = req.query // 'ngay' | 'thang'
@@ -78,7 +78,7 @@ export const thongKeDoanhThu = asyncHandler(async (req, res) => {
   res.json({ success: true, data })
 })
 
-// @desc  Top sản phẩm bán chạy
+
 // @route GET /api/thong-ke/san-pham-ban-chay
 export const topSanPhamBanChay = asyncHandler(async (req, res) => {
   const { gioi_han = 10 } = req.query
@@ -92,7 +92,7 @@ export const topSanPhamBanChay = asyncHandler(async (req, res) => {
   res.json({ success: true, data })
 })
 
-// @desc  Thống kê đơn hàng theo trạng thái
+
 // @route GET /api/thong-ke/don-hang-trang-thai
 export const thongKeDonHangTheoTrangThai = asyncHandler(async (req, res) => {
   const data = await DonHang.aggregate([
@@ -103,7 +103,7 @@ export const thongKeDonHangTheoTrangThai = asyncHandler(async (req, res) => {
   res.json({ success: true, data })
 })
 
-// @desc  Thống kê nhập kho theo tháng
+
 // @route GET /api/thong-ke/nhap-kho
 export const thongKeNhapKho = asyncHandler(async (req, res) => {
   const namHienTai = new Date().getFullYear()

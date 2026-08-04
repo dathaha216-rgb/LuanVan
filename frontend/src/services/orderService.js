@@ -1,9 +1,14 @@
-import api from './axiosConfig'
+import API from './api'
 
 export const orderService = {
-  tao:        (data) => api.post('/orders', data),
-  cuaToi:     ()     => api.get('/orders/my-orders'),
-  chiTiet:    (id)   => api.get(`/orders/${id}`),
-  tatCa:      ()     => api.get('/orders'),
-  capNhatTrangThai: (id, trangThai) => api.put(`/orders/${id}/status`, { trang_thai_DH: trangThai }),
+  // User
+  tao:      (data) => API.post('/don-hang', data),
+  cuaToi:   ()     => API.get('/don-hang/cua-toi'),
+  chiTiet:  (id)   => API.get(`/don-hang/${id}`),
+  huy:      (id)   => API.put(`/don-hang/${id}/huy`),
+
+  // Admin - server-side pagination: truyền { trang, gioi_han, trang_thai, tim_kiem, ngay_loc }
+  layTatCa: (params) => API.get('/don-hang', { params }),
+  capNhatTrangThai: (id, trangThai) => API.put(`/don-hang/${id}`, { trang_thai_DH: trangThai }),
+  danhDauThanhToan: (id) => API.put(`/don-hang/${id}/thanh-toan`),
 }

@@ -10,7 +10,7 @@ const thongBaoSchema = new mongoose.Schema(
       enum: ['don_hang', 'khuyen_mai', 'he_thong', 'ai_tu_van'],
       default: 'he_thong',
     },
-    lien_ket:      { type: String, default: '' }, // Ví dụ: /don-hang/abc123
+    lien_ket:      { type: String, default: '' }, 
     da_doc:        { type: Boolean, default: false },
   },
   { timestamps: { createdAt: 'ngay_tao', updatedAt: 'ngay_cap_nhat' } }

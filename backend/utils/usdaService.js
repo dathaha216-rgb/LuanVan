@@ -1,192 +1,295 @@
-// backend/utils/usdaService.js
 import axios from 'axios'
 import { GoogleGenerativeAI } from '@google/generative-ai'
 
 const USDA_BASE_URL = 'https://api.nal.usda.gov/fdc/v1'
 
-// === Cấu hình nutrient cần lấy từ USDA ===
-// Trước đây thông tin này bị tách thành 3 object riêng (MA_NUTRIENT,
-// DON_VI_CHUAN, fieldTheoMa) cùng mô tả 7 nutrient giống nhau - dễ sửa
-// 1 nơi quên 1 nơi. Giờ gộp lại 1 bảng duy nhất, mỗi dòng là 1 nutrient.
-//
-// ma: mã nutrient cố định của USDA (không đổi theo tên/ngôn ngữ, đáng tin
-//     cậy hơn so khớp tên vì "Energy"/"Vitamin A" có nhiều biến thể trùng tên)
-// donVi: đơn vị chuẩn kỳ vọng - dùng để cảnh báo nếu USDA trả khác
 const CAU_HINH_NUTRIENT = {
-  calo:       { ma: '208', donVi: 'kcal' }, // Energy
-  carbs:      { ma: '205', donVi: 'g' },    // Carbohydrate, by difference
-  protein:    { ma: '203', donVi: 'g' },    // Protein
-  chat_xo:    { ma: '291', donVi: 'g' },    // Fiber, total dietary
-  vitamin_c:  { ma: '401', donVi: 'mg' },   // Vitamin C, total ascorbic acid
-  vitamin_a:  { ma: '320', donVi: 'ug' },   // Vitamin A, RAE
-  kali:       { ma: '306', donVi: 'mg' },   // Potassium, K
+  calo:      { ma: '208', donVi: 'kcal' },
+  carbs:     { ma: '205', donVi: 'g'    },
+  protein:   { ma: '203', donVi: 'g'    },
+  chat_xo:   { ma: '291', donVi: 'g'    },
+  vitamin_c: { ma: '401', donVi: 'mg'   },
+  vitamin_a: { ma: '320', donVi: 'ug'   },
+  kali:      { ma: '306', donVi: 'mg'   },
 }
 
-// Map ngược mã -> field, build 1 lần từ CAU_HINH_NUTRIENT để tra cứu O(1)
-// khi đọc foodNutrients (thay vì lặp tìm trong object mỗi lần).
-const FIELD_THEO_MA = Object.fromEntries(
-  Object.entries(CAU_HINH_NUTRIENT).map(([field, cfg]) => [cfg.ma, field])
-)
+const FIELD_THEO_MA = {
+  ...Object.fromEntries(
+    Object.entries(CAU_HINH_NUTRIENT).map(([field, cfg]) => [cfg.ma, field])
+  ),
+  '957':  'calo',
+  '1008': 'calo',
+}
 
-// === Dịch tên sản phẩm tiếng Việt sang tiếng Anh bằng Gemini ===
-// USDA FoodData Central chỉ index thực phẩm bằng tiếng Anh, nên tra trực tiếp
-// tên tiếng Việt ("Xoài cát Hòa Lộc") gần như luôn trả về rỗng.
+
 async function dichTenSangTiengAnh(tenSanPham) {
-  if (!process.env.GEMINI_API_KEY) {
-    console.warn('Chưa cấu hình GEMINI_API_KEY - bỏ qua bước dịch tên, dùng tên gốc')
-    return tenSanPham
-  }
-
+  if (!process.env.GEMINI_API_KEY) return tenSanPham
   try {
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY)
-    const model = genAI.getGenerativeModel({
-      model: process.env.GEMINI_MODEL || 'gemini-2.5-flash'
-    })
-
+    const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-flash-latest' })
     const result = await model.generateContent(
-      `Dịch tên thực phẩm sau sang tên tiếng Anh NGẮN GỌN, THÔNG DỤNG nhất ` +
-      `để tra cứu trên USDA FoodData Central (chỉ trả về 1-2 từ, không giải thích, ` +
-      `không markdown, ví dụ "Xoài cát Hòa Lộc" -> "mango", "Cam sành" -> "orange"): ${tenSanPham}`
+      `Dịch tên thực phẩm sau sang tiếng Anh để tra cứu USDA FoodData Central. ` +
+      `Giữ lại MÀU SẮC và ĐẶC ĐIỂM GIỐNG quan trọng ảnh hưởng đến dinh dưỡng. ` +
+      `Trả về 1-3 từ tiếng Anh phổ thông nhất. Không giải thích, không markdown. ` +
+      `Ví dụ: "Bưởi da xanh" → "pomelo", "Quýt đường" → "tangerine", ` +
+      `"Cam sành" → "orange", "Dưa hấu" → "watermelon", "Sầu riêng" → "durian", ` +
+      `"Bưởi ruột hồng" → "pink grapefruit", "Nho đen" → "black grape". ` +
+      `Tên cần dịch: ${tenSanPham}`
     )
-
     return result.response.text().trim().replace(/["'.]/g, '') || tenSanPham
-  } catch (error) {
-    console.error(`Lỗi dịch tên "${tenSanPham}" qua Gemini:`, error.message)
-    return tenSanPham // Fallback: vẫn thử tra USDA bằng tên gốc nếu dịch lỗi
+  } catch (err) {
+    console.error(`Lỗi dịch tên "${tenSanPham}":`, err.message)
+    return tenSanPham
   }
 }
 
-// === Lọc & chọn bản ghi USDA phù hợp nhất ===
-// USDA hay trả lẫn nhiều dạng chế biến của cùng 1 loại quả (sấy khô, đóng
-// hộp, nước ép...) có giá trị dinh dưỡng lệch xa bản tươi - cần loại trừ.
+
 const TU_KHOA_LOAI_TRU = [
-  'dried', 'dehydrated', 'juice', 'nectar', 'canned', 'candied',
-  'jam', 'jelly', 'syrup', 'puree', 'powder', 'extract',
-  'frozen', 'cooked', 'baby food', 'sauce', 'chip', 'leather',
-  'sweetened', 'in syrup', 'drink', 'cocktail', 'concentrate',
+  'dried','dehydrated','juice','nectar','canned','candied','jam','jelly',
+  'syrup','puree','powder','extract','frozen','cooked','baby food','sauce',
+  'chip','leather','sweetened','in syrup','drink','cocktail','concentrate',
+  'pickled','preserved','smoked','fermented','sun-dried',
+  'pastry','cake','cookie','biscuit','pie','muffin','bread','candy',
+  'chocolate','yogurt','ice cream','sorbet','smoothie','soda','wine','beer',
+  'sparkling water',
 ]
 
-// Foundation/SR Legacy = dữ liệu chuẩn hóa của USDA, đáng tin hơn Branded
-// (hãng tự khai báo) và Survey/FNDDS (số liệu khảo sát, ước lượng).
-const DIEM_DATA_TYPE = { 'Foundation': 3, 'SR Legacy': 3, 'Survey (FNDDS)': 1, 'Branded': 0 }
+const TU_KHOA_BO_PHAN_KHONG_AN = [
+  'peel','peels','rind','zest','seed','seeds','pit','pits','core',
+  'leaf','leaves','stem','stems','husk','shell','skin only',
+]
+
+const PATTERN_WHITELIST = ['raw or frozen', 'fresh or frozen', 'raw, frozen']
+
+const DIEM_DATA_TYPE = { 'SR Legacy': 4, 'Foundation': 3, 'Survey (FNDDS)': 1, 'Branded': 0 }
+
+function diemBoSung(food) {
+  const desc = (food.description || '').toLowerCase()
+  if (desc.includes(', raw') || desc.startsWith('raw ')) return 2
+  if (desc.includes('fresh')) return 1
+  return 0
+}
+
+function donGianHoaSoNhieu(tu) {
+  const w = tu.toLowerCase()
+  if (w.endsWith('ies') && w.length > 4) return w.slice(0, -3) + 'y'
+  if (w.endsWith('oes'))                 return w.slice(0, -2)
+  if (w.endsWith('ses'))                 return w.slice(0, -2)
+  if (w.endsWith('s') && !w.endsWith('ss')) return w.slice(0, -1)
+  return w
+}
+
+function tachTuChuanHoa(chuoi) {
+  return (chuoi.toLowerCase().match(/[a-z]+/g) || []).map(donGianHoaSoNhieu)
+}
+
+function khopTenChinh(food, tenTiengAnh) {
+  const tenChinh   = (food.description || '').split(',')[0]
+  const tuTenChinh = tachTuChuanHoa(tenChinh)
+  const tuQuery    = tachTuChuanHoa(tenTiengAnh).filter(w => w.length >= 3)
+  return tuQuery.length > 0 && tuQuery.every(w => tuTenChinh.includes(w))
+}
+
+function diemKhopQuery(food, query) {
+  if (!query) return 0
+  const tuFood  = tachTuChuanHoa(food.description || '')
+  const tuQuery = tachTuChuanHoa(query).filter(w => w.length >= 3)
+  return tuQuery.filter(w => tuFood.includes(w)).length
+}
 
 function laBanGhiDaCheBien(food) {
   const desc = (food.description || '').toLowerCase()
-  return TU_KHOA_LOAI_TRU.some(tuKhoa => desc.includes(tuKhoa))
+  if (PATTERN_WHITELIST.some(p => desc.includes(p))) return false
+  return TU_KHOA_LOAI_TRU.some(tk => desc.includes(tk))
 }
 
-// Chọn bản ghi phù hợp nhất trong danh sách USDA trả về: ưu tiên bản "tươi"
-// (loại dried/juice/canned...), trong số đó ưu tiên dataType chuẩn, rồi mới
-// đến thứ tự độ liên quan mặc định của USDA - KHÔNG lấy thẳng foods[0].
+function laBoPhanKhongAn(food) {
+  const desc = (food.description || '').toLowerCase()
+  return TU_KHOA_BO_PHAN_KHONG_AN.some(tk => desc.includes(tk))
+}
+
 function chonBanGhiPhuHop(foods, tenTiengAnh) {
-  const banGhiTuoi = foods.filter(f => !laBanGhiDaCheBien(f))
-  const ungVien = banGhiTuoi.length > 0 ? banGhiTuoi : foods // Nếu tất cả đều "đã chế biến" thì đành chấp nhận, còn hơn không có gì
+  const tuoi = foods.filter(f => !laBanGhiDaCheBien(f))
 
-  const ketQua = [...ungVien].sort(
-    (a, b) => (DIEM_DATA_TYPE[b.dataType] ?? 0) - (DIEM_DATA_TYPE[a.dataType] ?? 0)
-  )[0]
+  const khongPhaiBoPhan = tuoi.filter(f => !laBoPhanKhongAn(f))
+  const ungVien = khongPhaiBoPhan.length > 0 ? khongPhaiBoPhan
+    : (tuoi.length > 0 ? tuoi : foods)
 
-  if (banGhiTuoi.length === 0) {
-    console.warn(
-      `Cảnh báo: không tìm thấy bản ghi "tươi/raw" rõ ràng cho "${tenTiengAnh}", ` +
-      `tạm dùng "${ketQua.description}" (dataType: ${ketQua.dataType}). Cần kiểm tra thủ công.`
-    )
+  const chon = [...ungVien]
+    .map((food, i) => ({ food, i }))
+    .sort((a, b) => {
+      const dtc = (khopTenChinh(b.food, tenTiengAnh) ? 1 : 0) - (khopTenChinh(a.food, tenTiengAnh) ? 1 : 0)
+      if (dtc !== 0) return dtc
+
+      const ddt = (DIEM_DATA_TYPE[b.food.dataType] ?? 0) - (DIEM_DATA_TYPE[a.food.dataType] ?? 0)
+      if (ddt !== 0) return ddt
+
+      const dbs = diemBoSung(b.food) - diemBoSung(a.food)
+      if (dbs !== 0) return dbs
+
+      const dkq = diemKhopQuery(b.food, tenTiengAnh) - diemKhopQuery(a.food, tenTiengAnh)
+      if (dkq !== 0) return dkq
+
+      return a.i - b.i
+    })[0].food
+
+  if (tuoi.length === 0) {
+    console.warn(`Không tìm bản ghi tươi cho "${tenTiengAnh}", dùng: "${chon.description}"`)
+  } else {
+    console.log(`Chọn: "${chon.description}" (${chon.dataType})`)
   }
-  return ketQua
+
+  return chon
 }
 
-// === Đọc các nutrient cần thiết từ 1 bản ghi USDA, trả về số thuần ===
-// Match theo nutrientNumber (mã cố định), không theo tên, vì tên có thể
-// trùng giữa nhiều nutrient khác nhau (vd nhiều biến thể của "Vitamin A").
-function trichXuatNutrient(food, tenSanPham) {
-  const ketQua = Object.fromEntries(
-    Object.keys(CAU_HINH_NUTRIENT).map(field => [field, 0])
-  )
 
-  food.foodNutrients?.forEach(nutrient => {
-    // USDA trả mã nutrient ở field "nutrientNumber" (search) hoặc "number" (detail)
-    const ma = String(nutrient.nutrientNumber ?? nutrient.number ?? '')
-    const field = FIELD_THEO_MA[ma]
-    if (!field) return // Nutrient ngoài danh sách cần, bỏ qua
+function trichXuatNutrient(food) {
+  const ketQua = Object.fromEntries(Object.keys(CAU_HINH_NUTRIENT).map(f => [f, 0]))
 
-    // Kiểm tra đơn vị trước khi lưu - không giả định USDA luôn trả đúng đơn vị
-    const donViNhan = (nutrient.unitName || '').toLowerCase()
-    const donViChuan = CAU_HINH_NUTRIENT[field].donVi
-    if (donViNhan !== donViChuan) {
-      console.warn(
-        `Cảnh báo đơn vị: nutrient "${nutrient.nutrientName}" (mã ${ma}) ` +
-        `của "${tenSanPham}" trả về đơn vị "${donViNhan}", kỳ vọng "${donViChuan}". ` +
-        `Bỏ qua giá trị này để tránh lưu sai đơn vị, cần kiểm tra thủ công.`
-      )
-      return
-    }
+  food.foodNutrients?.forEach(n => {
+    const ma     = String(n.nutrientNumber ?? n.nutrient?.number ?? n.number ?? '').trim()
+    const field  = FIELD_THEO_MA[ma]
+    if (!field) return
 
-    ketQua[field] = Math.round((nutrient.value ?? 0) * 10) / 10 // giữ 1 chữ số thập phân
+    const value      = n.value ?? n.amount ?? 0
+    const donViNhan  = (n.unitName ?? n.nutrient?.unitName ?? '').toLowerCase().trim()
+    const donViChuan = CAU_HINH_NUTRIENT[field].donVi.toLowerCase()
+
+    if (donViNhan && donViNhan !== donViChuan) return
+    if (ketQua[field] === 0) ketQua[field] = Math.round(value * 10) / 10
   })
 
   return ketQua
 }
 
-// Ghép số + đơn vị thành 1 chuỗi cho mỗi thuộc tính, ví dụ 60.1 + "kcal" -> "60.1 kcal"
 function ghepDonVi(soThuan) {
   return Object.fromEntries(
-    Object.entries(soThuan).map(([field, soLuong]) => [
-      field, `${soLuong} ${CAU_HINH_NUTRIENT[field].donVi}`
-    ])
+    Object.entries(soThuan).map(([f, v]) => [f, `${v} ${CAU_HINH_NUTRIENT[f].donVi}`])
   )
 }
 
+
+function duLieuDuTinCay(soThuan, food, tenTiengAnh) {
+  if (food.dataType === 'Branded') return false
+
+  const tuQuery = tachTuChuanHoa(tenTiengAnh).filter(w => w.length >= 3)
+  if (tuQuery.length > 0) {
+    const tyLeKhop = diemKhopQuery(food, tenTiengAnh) / tuQuery.length
+    if (tyLeKhop < 0.5) return false
+  }
+
+  const soFieldCoGiaTri = Object.values(soThuan).filter(v => v > 0).length
+  return soThuan.calo > 0 && soFieldCoGiaTri >= 3
+}
+
+
+async function layDinhDuongTuGemini(tenSanPham) {
+  if (!process.env.GEMINI_API_KEY) return null
+  console.log(`Dùng Gemini cho "${tenSanPham}"...`)
+  try {
+    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY)
+    const model = genAI.getGenerativeModel({ model: process.env.GEMINI_MODEL || 'gemini-flash-latest' })
+    const result = await model.generateContent(
+      `Bạn là chuyên gia dinh dưỡng. Cung cấp thông tin dinh dưỡng TRÊN 100g của "${tenSanPham}" ` +
+      `(phần ăn được, tươi sống, chưa chế biến). ` +
+      `Chỉ trả về JSON hợp lệ, KHÔNG markdown, KHÔNG giải thích. ` +
+      `Định dạng: {"calo":XX,"carbs":XX,"protein":XX,"chat_xo":XX,"vitamin_c":XX,"vitamin_a":XX,"kali":XX}\n` +
+      `Đơn vị: calo(kcal), carbs/protein/chat_xo(g), vitamin_c/kali(mg), vitamin_a(ug). Chỉ số, không đơn vị.`
+    )
+    const text   = result.response.text().trim().replace(/```json|```/g, '').trim()
+    const parsed = JSON.parse(text)
+    const fields = ['calo','carbs','protein','chat_xo','vitamin_c','vitamin_a','kali']
+    if (!fields.every(f => typeof parsed[f] === 'number')) throw new Error('JSON thiếu field')
+    if (parsed.calo <= 0 || parsed.calo > 900) throw new Error(`Calo không hợp lý: ${parsed.calo}`)
+    const soThuan = Object.fromEntries(fields.map(f => [f, Math.round(parsed[f] * 10) / 10]))
+    console.log(`Gemini cho "${tenSanPham}": calo=${soThuan.calo} kcal`)
+    return {
+      ...ghepDonVi(soThuan),
+      mo_ta_dd: `Dữ liệu dinh dưỡng cho ${tenSanPham} (tham chiếu từ AI)`,
+      loi_ich: [], doi_tuong_phu_hop: [], doi_tuong_han_che: [],
+    }
+  } catch (err) {
+    console.error(`Lỗi Gemini cho "${tenSanPham}":`, err.message)
+    return null
+  }
+}
+
+
+async function timKiemUSDA(query, chiNguonTinCay) {
+  const params = {
+    api_key:  process.env.USDA_API_KEY,
+    query,
+    pageSize: 25,
+  }
+  if (chiNguonTinCay) {
+    params.dataType = 'Foundation,SR Legacy'
+  } else {
+    params.requireAllWords = true
+  }
+  const { data } = await axios.get(`${USDA_BASE_URL}/foods/search`, { params })
+  return data.foods || []
+}
+
+
 export async function layDuLieuDinhDuongUSDA(tenSanPham) {
   if (!process.env.USDA_API_KEY) {
-    console.warn('Chưa cấu hình USDA_API_KEY trong file .env')
-    return null
+    console.warn('Chưa cấu hình USDA_API_KEY — dùng Gemini')
+    return layDinhDuongTuGemini(tenSanPham)
   }
 
   try {
     const tenTiengAnh = await dichTenSangTiengAnh(tenSanPham)
-    console.log(`Tra USDA cho "${tenSanPham}" bằng tên tiếng Anh: "${tenTiengAnh}"`)
+    console.log(`Tra USDA cho "${tenSanPham}" → "${tenTiengAnh}"`)
 
-    const { data } = await axios.get(`${USDA_BASE_URL}/foods/search`, {
-      params: {
-        api_key: process.env.USDA_API_KEY,
-        query: tenTiengAnh,
-        // Lấy nhiều ứng viên (không chỉ 3) để có đủ lựa chọn lọc bỏ các
-        // dạng chế biến (dried/juice/canned...) trước khi chọn bản ghi cuối.
-        pageSize: 10,
-        requireAllWords: true,
-      },
-    })
-
-    if (!data.foods?.length) {
-      console.log(`Không tìm thấy dữ liệu dinh dưỡng cho: ${tenSanPham} (tra bằng "${tenTiengAnh}")`)
-      return null
+    let foods = await timKiemUSDA(tenTiengAnh, true)
+    if (!foods.length) {
+      foods = await timKiemUSDA(tenTiengAnh, false)
     }
 
-    // Chọn bản ghi phù hợp nhất - không lấy thẳng foods[0], đây là nguyên
-    // nhân gốc rễ của lỗi lấy nhầm "Mango, dried" thay vì "Mangos, raw"
-    const food = chonBanGhiPhuHop(data.foods, tenTiengAnh)
-    const soThuan = trichXuatNutrient(food, tenSanPham)
+    if (!foods.length) {
+      console.log(`USDA không có dữ liệu → dùng Gemini`)
+      return layDinhDuongTuGemini(tenSanPham)
+    }
+
+    const food  = chonBanGhiPhuHop(foods, tenTiengAnh)
+    let soThuan = trichXuatNutrient(food)
+
+
+    if (soThuan.calo === 0 && food.fdcId) {
+      try {
+        console.log(`⚠️  calo=0, fetch fdcId=${food.fdcId}...`)
+        const { data: chiTiet } = await axios.get(
+          `${USDA_BASE_URL}/food/${food.fdcId}`,
+          { params: { api_key: process.env.USDA_API_KEY } }
+        )
+        const soThuanChiTiet = trichXuatNutrient(chiTiet)
+        Object.entries(soThuanChiTiet).forEach(([f, v]) => {
+          if (soThuan[f] === 0 && v > 0) soThuan[f] = v
+        })
+      } catch (e) {
+        console.warn(`Không fetch được fdcId=${food.fdcId}: ${e.message}`)
+      }
+    }
+
+    if (!duLieuDuTinCay(soThuan, food, tenTiengAnh)) {
+      console.log(`⚠️  USDA không đủ tin cậy (${food.dataType}, khớp từ khóa thấp) → dùng Gemini`)
+      return layDinhDuongTuGemini(tenSanPham)
+    }
 
     const dinhDuong = {
       ...ghepDonVi(soThuan),
       mo_ta_dd: food.description || '',
-      loi_ich: [],
-      doi_tuong_phu_hop: [],
-      doi_tuong_han_che: [],
+      loi_ich: [], doi_tuong_phu_hop: [], doi_tuong_han_che: [],
     }
 
     console.log(
-      `Đã lấy thành công dinh dưỡng USDA cho: ${tenSanPham} ` +
-      `(nguồn: "${food.description}", dataType: ${food.dataType}, fdcId: ${food.fdcId})`
+      `USDA cho "${tenSanPham}": calo=${soThuan.calo} kcal, ` +
+      `carbs=${soThuan.carbs}g, vitamin_c=${soThuan.vitamin_c}mg, kali=${soThuan.kali}mg`
     )
     return dinhDuong
 
-  } catch (error) {
-    console.error(`Lỗi USDA API cho ${tenSanPham}:`, error.message)
-    if (error.response) {
-      console.error('Status:', error.response.status)
-      console.error('Data:', error.response.data)
-    }
-    return null
+  } catch (err) {
+    console.error(`Lỗi USDA API cho "${tenSanPham}":`, err.message)
+    return layDinhDuongTuGemini(tenSanPham)
   }
 }

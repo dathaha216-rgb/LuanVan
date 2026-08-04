@@ -2,11 +2,7 @@ import asyncHandler from 'express-async-handler'
 import NguoiDung from '../models/NguoiDung.js'
 import bcrypt from 'bcryptjs'
 
-// ═══════════════════════════════════════════
-// QUẢN LÝ TÀI KHOẢN (Admin)
-// ═══════════════════════════════════════════
 
-// @desc  Lấy tất cả người dùng
 // @route GET /api/nguoi-dung
 export const layTatCaNguoiDung = asyncHandler(async (req, res) => {
   const { trang = 1, gioi_han = 15, tim_kiem, vai_tro } = req.query
@@ -29,7 +25,7 @@ export const layTatCaNguoiDung = asyncHandler(async (req, res) => {
   res.json({ success: true, total, trang: Number(trang), data: nguoiDung })
 })
 
-// @desc  Lấy thông tin 1 người dùng
+
 // @route GET /api/nguoi-dung/:id
 export const layNguoiDungTheoId = asyncHandler(async (req, res) => {
   const nd = await NguoiDung.findById(req.params.id).select('-mat_khau')
@@ -37,13 +33,11 @@ export const layNguoiDungTheoId = asyncHandler(async (req, res) => {
   res.json({ success: true, data: nd })
 })
 
-// @desc  Khóa / mở khóa tài khoản (Admin)
 // @route PUT /api/nguoi-dung/:id/trang-thai
 export const capNhatTrangThaiND = asyncHandler(async (req, res) => {
   const nd = await NguoiDung.findById(req.params.id)
   if (!nd) { res.status(404); throw new Error('Không tìm thấy người dùng') }
 
-  // Không cho phép khóa chính mình
   if (nd._id.toString() === req.user._id.toString()) {
     res.status(400); throw new Error('Không thể thay đổi trạng thái tài khoản của chính mình')
   }
@@ -58,9 +52,6 @@ export const capNhatTrangThaiND = asyncHandler(async (req, res) => {
   })
 })
 
-// @desc  Cập nhật vai trò người dùng - vd nâng khách hàng lên quản lý (Admin)
-//        Trước đây "Quản lý người dùng" chỉ có thể khóa/mở khóa, chưa có
-//        cách phân quyền lại vai trò cho 1 tài khoản đã tồn tại.
 // @route PUT /api/nguoi-dung/:id/vai-tro
 export const capNhatVaiTroND = asyncHandler(async (req, res) => {
   const { vai_tro } = req.body
@@ -73,8 +64,6 @@ export const capNhatVaiTroND = asyncHandler(async (req, res) => {
   const nd = await NguoiDung.findById(req.params.id)
   if (!nd) { res.status(404); throw new Error('Không tìm thấy người dùng') }
 
-  // Không cho phép tự đổi vai trò của chính mình (tránh tự hạ quyền admin
-  // hoặc tự nâng quyền theo cách không kiểm soát được)
   if (nd._id.toString() === req.user._id.toString()) {
     res.status(400); throw new Error('Không thể tự thay đổi vai trò của chính mình')
   }
@@ -89,7 +78,7 @@ export const capNhatVaiTroND = asyncHandler(async (req, res) => {
   })
 })
 
-// @desc  Đổi mật khẩu (User tự đổi)
+
 // @route PUT /api/nguoi-dung/doi-mat-khau
 export const doiMatKhau = asyncHandler(async (req, res) => {
   const { mat_khau_cu, mat_khau_moi } = req.body
@@ -111,24 +100,19 @@ export const doiMatKhau = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Đổi mật khẩu thành công' })
 })
 
-// ═══════════════════════════════════════════
-// QUẢN LÝ ĐỊA CHỈ GIAO HÀNG
-// ═══════════════════════════════════════════
 
-// @desc  Lấy danh sách địa chỉ
 // @route GET /api/nguoi-dung/dia-chi
 export const layDanhSachDiaChi = asyncHandler(async (req, res) => {
   const nd = await NguoiDung.findById(req.user._id).select('dia_chi')
   res.json({ success: true, data: nd.dia_chi })
 })
 
-// @desc  Thêm địa chỉ mới
+
 // @route POST /api/nguoi-dung/dia-chi
 export const themDiaChi = asyncHandler(async (req, res) => {
   const nd = await NguoiDung.findById(req.user._id)
   const { ho_ten, so_dien_thoai, dia_chi, phuong_xa, quan_huyen, tinh_thanh, la_mac_dinh } = req.body
 
-  // Nếu đặt làm mặc định, bỏ mặc định các địa chỉ cũ
   if (la_mac_dinh) {
     nd.dia_chi.forEach(dc => { dc.la_mac_dinh = false })
   }
@@ -139,7 +123,7 @@ export const themDiaChi = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, message: 'Thêm địa chỉ thành công', data: nd.dia_chi })
 })
 
-// @desc  Cập nhật địa chỉ
+
 // @route PUT /api/nguoi-dung/dia-chi/:diaChiId
 export const capNhatDiaChi = asyncHandler(async (req, res) => {
   const nd = await NguoiDung.findById(req.user._id)
@@ -158,7 +142,7 @@ export const capNhatDiaChi = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Cập nhật địa chỉ thành công', data: nd.dia_chi })
 })
 
-// @desc  Xóa địa chỉ
+
 // @route DELETE /api/nguoi-dung/dia-chi/:diaChiId
 export const xoaDiaChi = asyncHandler(async (req, res) => {
   const nd = await NguoiDung.findById(req.user._id)
@@ -171,7 +155,7 @@ export const xoaDiaChi = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Xóa địa chỉ thành công', data: nd.dia_chi })
 })
 
-// @desc  Đặt địa chỉ mặc định
+
 // @route PUT /api/nguoi-dung/dia-chi/:diaChiId/mac-dinh
 export const datDiaChiMacDinh = asyncHandler(async (req, res) => {
   const nd = await NguoiDung.findById(req.user._id)

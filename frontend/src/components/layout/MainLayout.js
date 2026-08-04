@@ -1,13 +1,14 @@
 import { Outlet } from 'react-router-dom'
+import Header from './Header'
+import Footer from './Footer'
 
-// TODO: Import Header, Footer components
 const MainLayout = () => (
   <div className="app-wrapper">
-    {/* <Header /> */}
+    <Header />
     <main className="main-content">
       <Outlet />
     </main>
-    {/* <Footer /> */}
+    <Footer />
   </div>
 )
 

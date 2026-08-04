@@ -2,8 +2,6 @@ import mongoose from 'mongoose'
 import slugify from 'slugify'
 
 const dinhDuongSchema = new mongoose.Schema({
-  // Lưu dạng chuỗi "số + đơn vị" liền nhau (ví dụ "60.1 kcal", "15 g")
-  // để khi đọc ra là thấy ngay đơn vị, không cần tra thêm bảng nào khác.
   calo:       { type: String, default: '0 kcal' },
   carbs:      { type: String, default: '0 g' },
   protein:    { type: String, default: '0 g' },
@@ -12,7 +10,7 @@ const dinhDuongSchema = new mongoose.Schema({
   vitamin_a:  { type: String, default: '0 ug' },
   kali:       { type: String, default: '0 mg' },
   mo_ta_dd:   { type: String, default: '' },
-  loi_ich:         [String],
+  loi_ich:            [String],
   doi_tuong_phu_hop:  [String],
   doi_tuong_han_che:  [String],
 }, { _id: false })
@@ -27,7 +25,14 @@ const sanPhamSchema = new mongoose.Schema(
     mo_ta_ngan:  { type: String, default: '' },
     gia:         { type: Number, required: [true, 'Vui lòng nhập giá'], min: [0, 'Giá không hợp lệ'] },
     gia_goc:     { type: Number, default: 0 },
-    don_vi:      { type: String, default: 'kg', enum: ['kg', 'g', 'hop', 'trai', 'chum', 'tui'] },
+    gia_von:     { type: Number, default: 0, min: 0 },
+    phan_tram_giam: { type: Number, default: 0, min: 0, max: 100 },
+    don_vi:      {
+      type: String,
+      default: 'kg',
+      enum: ['kg', 'g', 'hộp', 'túi', 'chai', 'hũ', 'trái', 'cái', 'chùm', 'hop', 'tui', 'trai', 'chum'],
+    },
+    quy_cach:    { type: String, default: '' },
     hinh_anh:    [{ url: String, public_id: String }],
     so_luong_ton: { type: Number, default: 0, min: 0 },
     da_ban:      { type: Number, default: 0 },
@@ -42,7 +47,6 @@ const sanPhamSchema = new mongoose.Schema(
   { timestamps: { createdAt: 'ngay_tao', updatedAt: 'ngay_cap_nhat' } }
 )
 
-// Tự tạo slug từ tên sản phẩm
 sanPhamSchema.pre('save', function (next) {
   if (this.isModified('ten_SP')) {
     this.slug = slugify(this.ten_SP, { lower: true, locale: 'vi', strict: true })

@@ -4,7 +4,6 @@ import NguoiDung from '../models/NguoiDung.js'
 import generateToken from '../utils/generateToken.js'
 import sendEmail from '../utils/sendEmail.js'
 
-// @desc    Đăng ký tài khoản
 // @route   POST /api/auth/dang-ky
 export const dangKy = asyncHandler(async (req, res) => {
   const { ho_ten, email, mat_khau } = req.body
@@ -31,7 +30,7 @@ export const dangKy = asyncHandler(async (req, res) => {
   })
 })
 
-// @desc    Đăng nhập
+
 // @route   POST /api/auth/dang-nhap
 export const dangNhap = asyncHandler(async (req, res) => {
   const { email, mat_khau } = req.body
@@ -68,31 +67,30 @@ export const dangNhap = asyncHandler(async (req, res) => {
   })
 })
 
-// @desc    Đăng xuất
+
 // @route   POST /api/auth/dang-xuat
 export const dangXuat = asyncHandler(async (req, res) => {
   res.cookie('jwt', '', { httpOnly: true, expires: new Date(0) })
   res.json({ success: true, message: 'Đăng xuất thành công' })
 })
 
-// @desc    Lấy thông tin cá nhân
+
 // @route   GET /api/auth/thong-tin-ca-nhan
 export const layThongTinCaNhan = asyncHandler(async (req, res) => {
   const nguoiDung = await NguoiDung.findById(req.user._id)
   res.json({ success: true, data: nguoiDung })
 })
 
-// @desc    Cập nhật thông tin (có thể kèm ảnh đại diện)
+
 // @route   PUT /api/auth/thong-tin-ca-nhan
 export const capNhatThongTin = asyncHandler(async (req, res) => {
-  const { ho_ten, so_dien_thoai } = req.body
+  const { ho_ten, so_dien_thoai, ngay_sinh } = req.body
   const updateData = { ho_ten, so_dien_thoai }
 
-  // Nếu có upload file (route gắn middleware upload.single('anh_dai_dien'))
-  // thì cập nhật luôn avatar - trước đây field này tồn tại trên model và
-  // được trả về khi đăng nhập nhưng không có cách nào để user tự đổi.
-  if (req.file?.path) {
-    updateData.anh_dai_dien = req.file.path
+  if (ngay_sinh !== undefined) updateData.ngay_sinh = ngay_sinh || null
+
+  if (req.file) {
+    updateData.anh_dai_dien = `${req.protocol}://${req.get('host')}/uploads/${req.file.filename}`
   }
 
   const nguoiDung = await NguoiDung.findByIdAndUpdate(
@@ -103,8 +101,7 @@ export const capNhatThongTin = asyncHandler(async (req, res) => {
   res.json({ success: true, message: 'Cập nhật thành công', data: nguoiDung })
 })
 
-// @desc    Quên mật khẩu - tạo token đặt lại mật khẩu và gửi email
-// @route   POST /api/auth/quen-mat-khau
+
 export const quenMatKhau = asyncHandler(async (req, res) => {
   const { email } = req.body
 
@@ -115,8 +112,6 @@ export const quenMatKhau = asyncHandler(async (req, res) => {
 
   const nguoiDung = await NguoiDung.findOne({ email })
 
-  // Không tiết lộ việc email có tồn tại trong hệ thống hay không
-  // (tránh lộ thông tin cho kẻ dò quét email người dùng)
   if (!nguoiDung) {
     return res.json({
       success: true,
@@ -124,8 +119,7 @@ export const quenMatKhau = asyncHandler(async (req, res) => {
     })
   }
 
-  // Sinh token ngẫu nhiên gửi cho user, nhưng chỉ lưu bản ĐÃ HASH vào DB.
-  // Nếu DB bị lộ thì kẻ tấn công cũng không dùng được token gốc.
+
   const resetToken = crypto.randomBytes(32).toString('hex')
   nguoiDung.reset_password_token = crypto.createHash('sha256').update(resetToken).digest('hex')
   nguoiDung.reset_password_expire = Date.now() + 30 * 60 * 1000 // 30 phút
@@ -152,7 +146,6 @@ export const quenMatKhau = asyncHandler(async (req, res) => {
       message: 'Hướng dẫn đặt lại mật khẩu đã được gửi đến email của bạn',
     })
   } catch (error) {
-    // Gửi mail thất bại -> hủy token để không "treo" token không dùng được
     nguoiDung.reset_password_token = undefined
     nguoiDung.reset_password_expire = undefined
     await nguoiDung.save({ validateBeforeSave: false })
@@ -163,7 +156,6 @@ export const quenMatKhau = asyncHandler(async (req, res) => {
   }
 })
 
-// @desc    Đặt lại mật khẩu bằng token nhận từ email
 // @route   PUT /api/auth/dat-lai-mat-khau/:token
 export const datLaiMatKhau = asyncHandler(async (req, res) => {
   const { mat_khau_moi } = req.body
@@ -173,7 +165,6 @@ export const datLaiMatKhau = asyncHandler(async (req, res) => {
     throw new Error('Mật khẩu mới phải ít nhất 6 ký tự')
   }
 
-  // Hash token nhận từ URL để so khớp với bản đã hash lưu trong DB
   const hashedToken = crypto.createHash('sha256').update(req.params.token).digest('hex')
 
   const nguoiDung = await NguoiDung.findOne({
@@ -186,7 +177,7 @@ export const datLaiMatKhau = asyncHandler(async (req, res) => {
     throw new Error('Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn')
   }
 
-  // pre('save') trên model sẽ tự hash mật khẩu mới vì field mat_khau bị thay đổi
+
   nguoiDung.mat_khau = mat_khau_moi
   nguoiDung.reset_password_token = undefined
   nguoiDung.reset_password_expire = undefined

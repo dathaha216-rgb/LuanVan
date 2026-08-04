@@ -7,7 +7,7 @@ import { protect } from '../middleware/authMiddleware.js'
 
 const router = express.Router()
 
-router.use(protect) // Tất cả cart route đều cần đăng nhập
+router.use(protect) 
 
 router.route('/')
   .get(layGioHang)

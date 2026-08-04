@@ -8,7 +8,7 @@ const yeuThichSchema = new mongoose.Schema(
   { timestamps: { createdAt: 'ngay_them', updatedAt: false } }
 )
 
-// Mỗi người chỉ yêu thích 1 sản phẩm 1 lần
+
 yeuThichSchema.index({ ma_ND: 1, ma_SP: 1 }, { unique: true })
 
 export default mongoose.model('YeuThich', yeuThichSchema)

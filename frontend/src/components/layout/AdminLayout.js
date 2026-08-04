@@ -1,12 +1,12 @@
 import { Outlet } from 'react-router-dom'
+import AdminSidebar from './AdminSidebar'
+import AdminHeader from './AdminHeader'
 
-// TODO: Import AdminSidebar, AdminHeader
 const AdminLayout = () => (
   <div className="admin-wrapper">
-    {/* <AdminSidebar /> */}
+    <AdminSidebar />
     <div className="admin-content">
-      {/* <AdminHeader /> */}
-      <main><Outlet /></main>
+      <main className="admin-main"><Outlet /></main>
     </div>
   </div>
 )

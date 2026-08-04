@@ -1,15 +1,18 @@
 import express from 'express'
 import {
-  apDungMaGiam, layTatCaKM, themKM, capNhatKM, xoaKM,
+  apDungMaGiam, layKhuyenMaiDangHoatDong, layTatCaKM, themKM, capNhatKM, xoaKM,
 } from '../controllers/khuyenMaiController.js'
 import { protect, authorize } from '../middleware/authMiddleware.js'
 
 const router = express.Router()
 
-// User: kiểm tra mã giảm giá
+
+router.get('/dang-hoat-dong', layKhuyenMaiDangHoatDong)
+
+
 router.post('/ap-dung', protect, apDungMaGiam)
 
-// Admin
+
 router.route('/')
   .get(protect, authorize('quan_ly', 'admin'), layTatCaKM)
   .post(protect, authorize('quan_ly', 'admin'), themKM)
